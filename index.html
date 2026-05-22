@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html dir="rtl">
+<head>
+    <title>Maya Live Pro</title>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+    <style>
+        body { background: #000; color: #fff; font-family: sans-serif; text-align: center; }
+        .admin-panel { border: 2px solid gold; padding: 15px; margin: 10px; display: none; }
+        #chatBox { height: 120px; overflow-y: scroll; background: #222; border: 1px solid #444; margin: 10px auto; width: 90%; text-align: right; }
+        video { width: 90%; max-width: 300px; background: #333; margin: 10px; }
+    </style>
+</head>
+<body>
+    <div id="adminPanel" class="admin-panel">👑 لوحة المؤسس (Maya Live)</div>
+    <h1>Maya Live</h1>
+    <p>الرصيد: <span id="balance">0</span> | المستوى: <span id="level">1</span></p>
+    
+    <video id="localVideo" autoplay playsinline></video><br>
+    <button onclick="startLive()">ابدأ البث (الكاميرا)</button>
+    
+    <div style="margin: 10px;">
+        <button onclick="sendGift(50)">وردة (50)</button>
+        <button onclick="sendGift(200)">سيارة (200)</button>
+    </div>
+
+    <div id="chatBox"></div>
+    <input type="text" id="msgInput" placeholder="اكتب رسالة...">
+    <button onclick="sendMessage()">إرسال</button>
+
+    <script>
+        // 1. ضع هنا بياناتك من Project Settings > Config
+        const firebaseConfig = {
+            apiKey: "AIzaSyArMDVZm-6sSJQxe8LbMiVw...",
+            authDomain: "maya-live-e7376.firebaseapp.com",
+            projectId: "maya-live-e7376",
+            storageBucket: "maya-live-e7376.appspot.com",
+            messagingSenderId: "294517094693",
+            appId: "1:294517094693:web:7cde1ace27f6ac738e82cc"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const myUid = "gLCUvsaYjtueIBgrtG3w";
+
+        // تحديث البيانات لحظياً
+        db.collection('users').doc(myUid).onSnapshot(doc => {
+            if(doc.exists) {
+                const data = doc.data();
+                document.getElementById('balance').innerText = data.balance;
+                document.getElementById('level').innerText = data.level;
+                if(data.role === 'admin') document.getElementById('adminPanel').style.display = 'block';
+            }
+        });
+
+        // ميزات البث
+        async function startLive() {
+            const stream = await navigator.mediaDevices.getUserMedia({video: true, audio: true});
+            document.getElementById('localVideo').srcObject = stream;
+        }
+
+        // نظام الهدايا
+        function sendGift(cost) {
+            db.collection('users').doc(myUid).get().then(doc => {
+                let bal = doc.data().balance;
+                if(bal >= cost) {
+                    db.collection('users').doc(myUid).update({ balance: bal - cost });
+                    alert("تم إرسال الهدية!");
+                } else { alert("رصيدك لا يكفي!"); }
+            });
+        }
+
+        // الدردشة
+        function sendMessage() {
+            let text = document.getElementById('msgInput').value;
+            db.collection('messages').add({ text: text, timestamp: Date.now() });
+            document.getElementById('msgInput').value = "";
+        }
+        db.collection('messages').orderBy('timestamp').onSnapshot(snap => {
+            document.getElementById('chatBox').innerHTML = "";
+            snap.forEach(doc => document.getElementById('chatBox').innerHTML += `<p>${doc.data().text}</p>`);
+        });
+    </script>
+</body>
+</html>
